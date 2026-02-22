@@ -10,7 +10,7 @@ import os
 import sys
 import requests
 
-VERSION = "1.0"
+VERSION = "1.1"
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "breacher-api.config")
 API_URL = "https://breachdirectory.p.rapidapi.com/"
 API_HOST = "breachdirectory.p.rapidapi.com"
@@ -69,64 +69,80 @@ def query_api(func, term, api_key):
         sys.exit(1)
 
 
+def get_source_string(sources):
+    """Normalize sources field — handles both string and list."""
+    if isinstance(sources, list):
+        return "".join(sources)
+    return str(sources)
+
+
 def format_results(func, term, data):
     lines = []
-    lines.append(f"=== Breacher Results ===")
-    lines.append(f"Function : {func}")
-    lines.append(f"Term     : {term}")
-    lines.append(f"{'=' * 24}")
+    lines.append(f"\n=== Breacher Search Results ===")
+    lines.append(f"Function used        : {func}")
+    lines.append(f"Email / User / Term  : {term}")
 
     if isinstance(data, dict):
         success = data.get("success", True)
         if success is False:
             message = data.get("message", "Unknown error from API")
+            lines.append(f"{'=' * 31}")
             lines.append(f"[API] {message}")
             return "\n".join(lines)
 
         result = data.get("result", data)
 
         if func == "auto":
+            count = len(result) if result else 0
+            lines.append(f"Entries              : {count}")
+            lines.append(f"{'=' * 31}")
             if not result:
                 lines.append("No breached data found.")
             else:
                 for i, entry in enumerate(result, 1):
-                    lines.append(f"\n[Entry {i}]")
+                    source = get_source_string(entry.get("sources", "Unknown"))
+                    lines.append(f"\n#{i} - Source: {source}")
+                    lines.append(f"-------------------------------------")
                     if entry.get("password"):
-                        lines.append(f"  Password : {entry['password']}")
+                        lines.append(f"Password   : {entry['password']}")
                     if entry.get("sha1"):
-                        lines.append(f"  SHA-1    : {entry['sha1']}")
-                    if entry.get("sources"):
-                        lines.append(f"  Sources  : {', '.join(entry['sources'])}")
+                        lines.append(f"SHA-1 HASH : {entry['sha1']}")
 
         elif func == "sources":
+            lines.append(f"{'=' * 31}")
             if not result:
                 lines.append("No sources found.")
             else:
-                lines.append("Sources:")
-                for src in result:
-                    lines.append(f"  - {src}")
+                src_list = result if isinstance(result, list) else [result]
+                lines.append(f"Sources found: {len(src_list)}")
+                for i, src in enumerate(src_list, 1):
+                    lines.append(f"  #{i} - {get_source_string(src)}")
 
         elif func == "password":
+            lines.append(f"{'=' * 31}")
             count = data.get("count", result)
             lines.append(f"Times leaked: {count}")
 
         elif func == "domain":
+            count = len(result) if result else 0
+            lines.append(f"Entries              : {count}")
+            lines.append(f"{'=' * 31}")
             if not result:
                 lines.append("No results found for domain.")
             else:
-                lines.append(f"Total entries: {len(result)}")
                 for i, entry in enumerate(result, 1):
-                    lines.append(f"\n[Entry {i}]")
+                    source = get_source_string(entry.get("sources", "Unknown"))
+                    lines.append(f"\n#{i} - Source: {source}")
+                    lines.append(f"-------------------------------------")
                     if entry.get("email"):
-                        lines.append(f"  Email    : {entry['email']}")
+                        lines.append(f"Email      : {entry['email']}")
                     if entry.get("password"):
-                        lines.append(f"  Password : {entry['password']}")
+                        lines.append(f"Password   : {entry['password']}")
                     if entry.get("sha1"):
-                        lines.append(f"  SHA-1    : {entry['sha1']}")
-                    if entry.get("sources"):
-                        lines.append(f"  Sources  : {', '.join(entry['sources'])}")
+                        lines.append(f"SHA-1 HASH : {entry['sha1']}")
 
         elif func == "dehash":
+            lines.append(f"{'=' * 31}")
             found = data.get("found", False)
             if found:
                 lines.append(f"Decrypted  : {data.get('result', 'N/A')}")
@@ -134,9 +150,11 @@ def format_results(func, term, data):
                 lines.append("Hash could not be decrypted.")
 
         else:
+            lines.append(f"{'=' * 31}")
             lines.append(json.dumps(data, indent=2))
 
     else:
+        lines.append(f"{'=' * 31}")
         lines.append(json.dumps(data, indent=2))
 
     return "\n".join(lines)
