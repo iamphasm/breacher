@@ -10,7 +10,19 @@ import os
 import sys
 import requests
 
-VERSION = "1.1"
+VERSION = "1.2"
+GITHUB_URL = "https://github.com/iamphasm/breacher"
+
+BANNER = f"""
+██████╗ ██████╗ ███████╗ █████╗  ██████╗██╗  ██╗███████╗██████╗
+██╔══██╗██╔══██╗██╔════╝██╔══██╗██╔════╝██║  ██║██╔════╝██╔══██╗
+██████╔╝██████╔╝█████╗  ███████║██║     ███████║█████╗  ██████╔╝
+██╔══██╗██╔══██╗██╔══╝  ██╔══██║██║     ██╔══██║██╔══╝  ██╔══██╗
+██████╔╝██║  ██║███████╗██║  ██║╚██████╗██║  ██║███████╗██║  ██║
+╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+Version: {VERSION}  Author: Iam Phasm  Webpage: {GITHUB_URL}
+"""
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "breacher-api.config")
 API_URL = "https://breachdirectory.p.rapidapi.com/"
 API_HOST = "breachdirectory.p.rapidapi.com"
@@ -161,9 +173,11 @@ def format_results(func, term, data):
 
 
 def main():
+    print(BANNER)
+
     parser = argparse.ArgumentParser(
         prog="breacher",
-        description="Breacher - Breach data lookup tool using BreachDirectory API",
+        description="Breach data lookup tool using BreachDirectory API",
     )
     parser.add_argument(
         "-f",

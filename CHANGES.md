@@ -1,5 +1,9 @@
 # Breacher - Changelog
 
+## v1.2 (2026-02-22)
+- Added ASCII banner displayed on every invocation (including -h)
+- Banner shows version, author, and GitHub URL
+
 ## v1.1 (2026-02-22)
 - Fixed: sources field was displaying as individual characters — now correctly joins string sources
 - Improved: redesigned results output with numbered entries, source headers, and separator lines
