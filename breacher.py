@@ -10,9 +10,11 @@ import os
 import sys
 import requests
 
-VERSION = "1.5"
+VERSION = "1.6"
+AUTHOR = "Kristian Daae-Johansen (IamPhasm)"
 GITHUB_URL = "https://github.com/iamphasm/breacher"
 WEAKPASS_URL = "https://weakpass.com/api/v1/search/"
+SEP = "-" * 65
 
 BANNER = f"""
 ██████╗ ██████╗ ███████╗ █████╗  ██████╗██╗  ██╗███████╗██████╗
@@ -21,18 +23,28 @@ BANNER = f"""
 ██╔══██╗██╔══██╗██╔══╝  ██╔══██║██║     ██╔══██║██╔══╝  ██╔══██╗
 ██████╔╝██║  ██║███████╗██║  ██║╚██████╗██║  ██║███████╗██║  ██║
 ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
-      Breach data lookup tool using BreachDirectory API
-Version: {VERSION}  Author: Iam Phasm  Webpage: {GITHUB_URL}
-"""
+{SEP}
+Breach data lookup tool using BreachDirectory API
+Version: {VERSION}  Author: {AUTHOR}
+Webpage: {GITHUB_URL}
+{SEP}"""
 
 HELP_TEXT = f"""
-usage: python breacher.py -u <email / password>
+[*] Showing functions:
 
-Other functions:
+Function:                Command:
+{SEP}
+Check Email:             python breacher.py -u <email>
+Check Password:          python breacher.py -u <password> -f password
+Check breaches/sources:  python breacher.py -u <email or password> -f sources
 
-  -f, --func <function>  : sources, password, domain, dehash
-  -w, --write <file>     : write results to a file
-  --version              : show program's version number
+ENTERPRISE FUNCTIONS (needs ultra plan: https://rapidapi.com/rohan-patra/api/breachdirectory)
+Check Domains breaches:  python breacher.py -u <yourdomain.com> -f domain
+
+Other:
+Write results to file:   python breacher.py -u <email> -w <file>
+Check version:           python breacher.py --version
+{SEP}
 """
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "breacher-api.config")
 API_URL = "https://breachdirectory.p.rapidapi.com/"
@@ -113,9 +125,6 @@ def weakpass_lookup(sha1):
 
 def format_results(func, term, data):
     lines = []
-    lines.append(f"\n=== Breacher Search Results ===")
-    lines.append(f"Function used        : {func}")
-    lines.append(f"Email / User / Term  : {term}")
 
     if isinstance(data, dict):
         success = data.get("success", True)
@@ -230,8 +239,14 @@ def main():
 
     api_key = load_api_key()
 
-    print(f"[*] Querying BreachDirectory ({args.func}) for: {args.term}")
+    print(f"[*] Querying BreachDirectory API for: {args.term}")
     data = query_api(args.func, args.term, api_key)
+
+    # Print loading line with entry count before full results
+    result = data.get("result") if isinstance(data, dict) else None
+    count = len(result) if isinstance(result, list) else "-"
+    print(f"[*] Loading results: {count} for {args.term}")
+    print(SEP)
 
     output = format_results(args.func, args.term, data)
     print(output)

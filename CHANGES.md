@@ -1,5 +1,13 @@
 # Breacher - Changelog
 
+## v1.6 (2026-02-23)
+- Updated banner: separator lines around subtitle/version block
+- Updated author name to Kristian Daae-Johansen (IamPhasm)
+- Query line changed to: [*] Querying BreachDirectory API for: <email>
+- Added loading line: [*] Loading results: <count> for <email>
+- Separator printed before results
+- Redesigned -h help: function/command table layout with enterprise section
+
 ## v1.5 (2026-02-22)
 - Added weakpass.com hash cracking for each result entry
 - For every SHA-1 hash in results, queries weakpass.com/api/v1/search/<hash>
