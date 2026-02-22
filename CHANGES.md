@@ -1,5 +1,16 @@
 # Breacher - Changelog
 
+## v1.4 (2026-02-22)
+- Redesigned -h output: custom layout replacing argparse default
+- Banner now includes subtitle "Breach data lookup tool using BreachDirectory API"
+- Help shows clean usage line and only relevant flags
+- Running with no arguments also shows help
+
+## v1.3 (2026-02-22)
+- Changed: `-f` flag is now optional, defaults to `auto`
+- Standard usage is now: `breacher -u <email>` without needing `-f auto`
+- `-f` still available to override with any supported function
+
 ## v1.2 (2026-02-22)
 - Added ASCII banner displayed on every invocation (including -h)
 - Banner shows version, author, and GitHub URL

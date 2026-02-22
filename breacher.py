@@ -10,7 +10,7 @@ import os
 import sys
 import requests
 
-VERSION = "1.2"
+VERSION = "1.4"
 GITHUB_URL = "https://github.com/iamphasm/breacher"
 
 BANNER = f"""
@@ -20,8 +20,18 @@ BANNER = f"""
 ██╔══██╗██╔══██╗██╔══╝  ██╔══██║██║     ██╔══██║██╔══╝  ██╔══██╗
 ██████╔╝██║  ██║███████╗██║  ██║╚██████╗██║  ██║███████╗██║  ██║
 ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
-
+      Breach data lookup tool using BreachDirectory API
 Version: {VERSION}  Author: Iam Phasm  Webpage: {GITHUB_URL}
+"""
+
+HELP_TEXT = f"""
+usage: python breacher.py -u <email / password>
+
+Other functions:
+
+  -f, --func <function>  : sources, password, domain, dehash
+  -w, --write <file>     : write results to a file
+  --version              : show program's version number
 """
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "breacher-api.config")
 API_URL = "https://breachdirectory.p.rapidapi.com/"
@@ -175,36 +185,19 @@ def format_results(func, term, data):
 def main():
     print(BANNER)
 
-    parser = argparse.ArgumentParser(
-        prog="breacher",
-        description="Breach data lookup tool using BreachDirectory API",
-    )
-    parser.add_argument(
-        "-f",
-        "--func",
-        required=True,
-        choices=FUNCTIONS,
-        metavar="FUNC",
-        help=f"API function to use: {', '.join(FUNCTIONS)}",
-    )
-    parser.add_argument(
-        "-u",
-        "--term",
-        required=True,
-        metavar="TERM",
-        help="Search term (email, username, password, domain, or hash depending on -f)",
-    )
-    parser.add_argument(
-        "-w",
-        "--write",
-        metavar="FILE",
-        help="Write results to a file",
-    )
-    parser.add_argument(
-        "--version",
-        action="version",
-        version=f"Breacher v{VERSION}",
-    )
+    # Handle -h / --help manually for custom layout
+    if len(sys.argv) == 1 or "-h" in sys.argv or "--help" in sys.argv:
+        print(HELP_TEXT)
+        sys.exit(0)
+
+    if "--version" in sys.argv:
+        print(f"Breacher v{VERSION}")
+        sys.exit(0)
+
+    parser = argparse.ArgumentParser(prog="breacher", add_help=False)
+    parser.add_argument("-f", "--func", default="auto", choices=FUNCTIONS)
+    parser.add_argument("-u", "--term", required=True)
+    parser.add_argument("-w", "--write", default=None)
 
     args = parser.parse_args()
 
