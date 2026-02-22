@@ -10,8 +10,9 @@ import os
 import sys
 import requests
 
-VERSION = "1.4"
+VERSION = "1.5"
 GITHUB_URL = "https://github.com/iamphasm/breacher"
+WEAKPASS_URL = "https://weakpass.com/api/v1/search/"
 
 BANNER = f"""
 ██████╗ ██████╗ ███████╗ █████╗  ██████╗██╗  ██╗███████╗██████╗
@@ -98,6 +99,18 @@ def get_source_string(sources):
     return str(sources)
 
 
+def weakpass_lookup(sha1):
+    """Look up a SHA-1 hash on weakpass.com. Returns plaintext password or None."""
+    try:
+        response = requests.get(WEAKPASS_URL + sha1, timeout=10)
+        if response.status_code == 200:
+            data = response.json()
+            return data.get("pass")
+        return None
+    except Exception:
+        return None
+
+
 def format_results(func, term, data):
     lines = []
     lines.append(f"\n=== Breacher Search Results ===")
@@ -125,10 +138,17 @@ def format_results(func, term, data):
                     source = get_source_string(entry.get("sources", "Unknown"))
                     lines.append(f"\n#{i} - Source: {source}")
                     lines.append(f"-------------------------------------")
-                    if entry.get("password"):
+                    sha1 = entry.get("sha1")
+                    if sha1:
+                        cracked = weakpass_lookup(sha1)
+                        if cracked:
+                            lines.append(f"Password   : {cracked} (cracked)")
+                        elif entry.get("password"):
+                            lines.append(f"Password   : {entry['password']}")
+                    elif entry.get("password"):
                         lines.append(f"Password   : {entry['password']}")
-                    if entry.get("sha1"):
-                        lines.append(f"SHA-1 HASH : {entry['sha1']}")
+                    if sha1:
+                        lines.append(f"SHA-1 HASH : {sha1}")
 
         elif func == "sources":
             lines.append(f"{'=' * 31}")
@@ -158,10 +178,17 @@ def format_results(func, term, data):
                     lines.append(f"-------------------------------------")
                     if entry.get("email"):
                         lines.append(f"Email      : {entry['email']}")
-                    if entry.get("password"):
+                    sha1 = entry.get("sha1")
+                    if sha1:
+                        cracked = weakpass_lookup(sha1)
+                        if cracked:
+                            lines.append(f"Password   : {cracked} (cracked)")
+                        elif entry.get("password"):
+                            lines.append(f"Password   : {entry['password']}")
+                    elif entry.get("password"):
                         lines.append(f"Password   : {entry['password']}")
-                    if entry.get("sha1"):
-                        lines.append(f"SHA-1 HASH : {entry['sha1']}")
+                    if sha1:
+                        lines.append(f"SHA-1 HASH : {sha1}")
 
         elif func == "dehash":
             lines.append(f"{'=' * 31}")

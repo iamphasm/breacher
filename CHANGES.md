@@ -1,5 +1,12 @@
 # Breacher - Changelog
 
+## v1.5 (2026-02-22)
+- Added weakpass.com hash cracking for each result entry
+- For every SHA-1 hash in results, queries weakpass.com/api/v1/search/<hash>
+- If cracked, shows plaintext password marked as "(cracked)" in Password field
+- Falls back to breach password if weakpass has no match
+- Applies to both auto and domain function results
+
 ## v1.4 (2026-02-22)
 - Redesigned -h output: custom layout replacing argparse default
 - Banner now includes subtitle "Breach data lookup tool using BreachDirectory API"
