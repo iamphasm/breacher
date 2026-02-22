@@ -1,0 +1,8 @@
+breacher-api.config
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.env
