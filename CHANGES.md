@@ -1,11 +1,5 @@
 # Breacher - Changelog
 
-## v1.7 (2026-02-23)
-- Expanded weakpass hash cracking to support MD5/NTLM (32 chars), SHA-1 (40 chars), SHA-256 (64 chars)
-- Added hash type detection: password field is checked for hash patterns and cracked if found
-- weakpass_lookup now returns (plaintext, hash_type) — cracked results show which hash type was cracked
-- All hash fields present in an entry are shown in output
-
 ## v1.6 (2026-02-23)
 - Updated banner: separator lines around subtitle/version block
 - Updated author name to Kristian Daae-Johansen (IamPhasm)
