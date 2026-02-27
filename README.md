@@ -97,7 +97,7 @@ python breacher.py -u example.com -f domain -w results.txt
 
 #1 - Source: MyHeritage.com
 -------------------------------------
-Password   : morten1808 (cracked)
+Password   : sdfsdf (cracked)
 SHA-1 HASH : 185bc6e94635ed4bd35423221b7f451a87e8c8d6
 
 #2 - Source: Canva.com
