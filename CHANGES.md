@@ -1,5 +1,10 @@
 # Breacher - Changelog
 
+## v1.6.1 (2026-02-23)
+- Fix: weakpass.com timeout increased from 10s to 30s — was silently failing and falling back to masked password
+- Added live status output per entry: "[*] Checking weakpass.com for hash #N... Found: <password>"
+- Cleartext passwords now display correctly when weakpass finds a match
+
 ## v1.6 (2026-02-23)
 - Updated banner: separator lines around subtitle/version block
 - Updated author name to Kristian Daae-Johansen (IamPhasm)

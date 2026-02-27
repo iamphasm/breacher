@@ -114,7 +114,7 @@ def get_source_string(sources):
 def weakpass_lookup(sha1):
     """Look up a SHA-1 hash on weakpass.com. Returns plaintext password or None."""
     try:
-        response = requests.get(WEAKPASS_URL + sha1, timeout=10)
+        response = requests.get(WEAKPASS_URL + sha1, timeout=30)
         if response.status_code == 200:
             data = response.json()
             return data.get("pass")
@@ -149,11 +149,15 @@ def format_results(func, term, data):
                     lines.append(f"-------------------------------------")
                     sha1 = entry.get("sha1")
                     if sha1:
+                        print(f"    [*] Checking weakpass.com for hash #{i}...", end=" ", flush=True)
                         cracked = weakpass_lookup(sha1)
                         if cracked:
-                            lines.append(f"Password   : {cracked} (cracked)")
-                        elif entry.get("password"):
-                            lines.append(f"Password   : {entry['password']}")
+                            print(f"Found: {cracked}")
+                            lines.append(f"Password   : {cracked}")
+                        else:
+                            print("Not found")
+                            if entry.get("password"):
+                                lines.append(f"Password   : {entry['password']}")
                     elif entry.get("password"):
                         lines.append(f"Password   : {entry['password']}")
                     if sha1:
@@ -189,11 +193,15 @@ def format_results(func, term, data):
                         lines.append(f"Email      : {entry['email']}")
                     sha1 = entry.get("sha1")
                     if sha1:
+                        print(f"    [*] Checking weakpass.com for hash #{i}...", end=" ", flush=True)
                         cracked = weakpass_lookup(sha1)
                         if cracked:
-                            lines.append(f"Password   : {cracked} (cracked)")
-                        elif entry.get("password"):
-                            lines.append(f"Password   : {entry['password']}")
+                            print(f"Found: {cracked}")
+                            lines.append(f"Password   : {cracked}")
+                        else:
+                            print("Not found")
+                            if entry.get("password"):
+                                lines.append(f"Password   : {entry['password']}")
                     elif entry.get("password"):
                         lines.append(f"Password   : {entry['password']}")
                     if sha1:
