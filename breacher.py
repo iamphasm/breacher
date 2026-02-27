@@ -7,10 +7,11 @@ import argparse
 import configparser
 import json
 import os
+import re
 import sys
 import requests
 
-VERSION = "1.6"
+VERSION = "1.7"
 AUTHOR = "Kristian Daae-Johansen (IamPhasm)"
 GITHUB_URL = "https://github.com/iamphasm/breacher"
 WEAKPASS_URL = "https://weakpass.com/api/v1/search/"
@@ -111,16 +112,61 @@ def get_source_string(sources):
     return str(sources)
 
 
-def weakpass_lookup(sha1):
-    """Look up a SHA-1 hash on weakpass.com. Returns plaintext password or None."""
+HEX_RE = re.compile(r'^[0-9a-fA-F]+$')
+
+HASH_TYPES = {
+    32: "MD5/NTLM",
+    40: "SHA-1",
+    64: "SHA-256",
+}
+
+
+def detect_hash(value):
+    """Return hash type label if value looks like a hash, else None."""
+    if not value:
+        return None
+    v = value.strip()
+    length = len(v)
+    if length in HASH_TYPES and HEX_RE.match(v):
+        return HASH_TYPES[length]
+    return None
+
+
+def weakpass_lookup(hash_value):
+    """Look up a hash on weakpass.com. Returns (plaintext, hash_type) or (None, None)."""
     try:
-        response = requests.get(WEAKPASS_URL + sha1, timeout=10)
+        response = requests.get(WEAKPASS_URL + hash_value.strip(), timeout=10)
         if response.status_code == 200:
             data = response.json()
-            return data.get("pass")
-        return None
+            plaintext = data.get("pass")
+            hash_type = data.get("type", "unknown").upper()
+            return plaintext, hash_type
+        return None, None
     except Exception:
-        return None
+        return None, None
+
+
+def crack_entry_hashes(entry):
+    """
+    Try to crack all hashes found in an entry (sha1 field + password field if hash-like).
+    Returns (plaintext, hash_type) of first successful crack, or (None, None).
+    """
+    candidates = []
+
+    sha1 = entry.get("sha1", "").strip()
+    if sha1:
+        candidates.append(sha1)
+
+    password = entry.get("password", "").strip() if entry.get("password") else ""
+    if password and detect_hash(password) and password not in candidates:
+        candidates.append(password)
+
+    for candidate in candidates:
+        plaintext, hash_type = weakpass_lookup(candidate)
+        if plaintext:
+            return plaintext, hash_type
+
+    return None, None
 
 
 def format_results(func, term, data):
@@ -147,17 +193,17 @@ def format_results(func, term, data):
                     source = get_source_string(entry.get("sources", "Unknown"))
                     lines.append(f"\n#{i} - Source: {source}")
                     lines.append(f"-------------------------------------")
-                    sha1 = entry.get("sha1")
-                    if sha1:
-                        cracked = weakpass_lookup(sha1)
-                        if cracked:
-                            lines.append(f"Password   : {cracked} (cracked)")
-                        elif entry.get("password"):
-                            lines.append(f"Password   : {entry['password']}")
-                    elif entry.get("password"):
-                        lines.append(f"Password   : {entry['password']}")
+                    plaintext, hash_type = crack_entry_hashes(entry)
+                    password = entry.get("password", "").strip() if entry.get("password") else ""
+                    sha1 = entry.get("sha1", "").strip() if entry.get("sha1") else ""
+                    if plaintext:
+                        lines.append(f"Password   : {plaintext} (cracked via {hash_type})")
+                    elif password and not detect_hash(password):
+                        lines.append(f"Password   : {password}")
                     if sha1:
                         lines.append(f"SHA-1 HASH : {sha1}")
+                    if password and detect_hash(password):
+                        lines.append(f"{detect_hash(password):<11}: {password}")
 
         elif func == "sources":
             lines.append(f"{'=' * 31}")
@@ -187,17 +233,17 @@ def format_results(func, term, data):
                     lines.append(f"-------------------------------------")
                     if entry.get("email"):
                         lines.append(f"Email      : {entry['email']}")
-                    sha1 = entry.get("sha1")
-                    if sha1:
-                        cracked = weakpass_lookup(sha1)
-                        if cracked:
-                            lines.append(f"Password   : {cracked} (cracked)")
-                        elif entry.get("password"):
-                            lines.append(f"Password   : {entry['password']}")
-                    elif entry.get("password"):
-                        lines.append(f"Password   : {entry['password']}")
+                    plaintext, hash_type = crack_entry_hashes(entry)
+                    password = entry.get("password", "").strip() if entry.get("password") else ""
+                    sha1 = entry.get("sha1", "").strip() if entry.get("sha1") else ""
+                    if plaintext:
+                        lines.append(f"Password   : {plaintext} (cracked via {hash_type})")
+                    elif password and not detect_hash(password):
+                        lines.append(f"Password   : {password}")
                     if sha1:
                         lines.append(f"SHA-1 HASH : {sha1}")
+                    if password and detect_hash(password):
+                        lines.append(f"{detect_hash(password):<11}: {password}")
 
         elif func == "dehash":
             lines.append(f"{'=' * 31}")
