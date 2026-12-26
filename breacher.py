@@ -10,7 +10,7 @@ import os
 import sys
 import requests
 
-VERSION = "1.6"
+VERSION = "1.6.1"
 AUTHOR = "Kristian Daae-Johansen (IamPhasm)"
 GITHUB_URL = "https://github.com/iamphasm/breacher"
 WEAKPASS_URL = "https://weakpass.com/api/v1/search/"
