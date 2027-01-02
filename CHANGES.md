@@ -1,5 +1,11 @@
 # Breacher - Changelog
 
+## v2.1 (2027-01-02)
+- Fallback now also triggers when BreachDirectory is configured but the request fails (rate limit/429, quota, HTTP error, timeout, connection error), not only when the key is missing
+- query_api() now raises BreachDirectoryError instead of exiting, so main() can fall back to ProxyNova
+- Error-triggered fallback applies to the auto lookup only; other functions report that no fallback is available and exit
+- Refactored the ProxyNova fallback into a shared proxynova_fallback() helper used by both the no-key and request-failure paths
+
 ## v2.0 (2027-01-02)
 - Added ProxyNova COMB API (api.proxynova.com/comb) as an automatic fallback
 - Fallback triggers only when no BreachDirectory key is set up in breacher-api.config (missing file, missing key, or placeholder value)

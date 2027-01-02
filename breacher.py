@@ -10,7 +10,7 @@ import os
 import sys
 import requests
 
-VERSION = "2.0"
+VERSION = "2.1"
 AUTHOR = "Kristian Daae-Johansen (IamPhasm)"
 GITHUB_URL = "https://github.com/iamphasm/breacher"
 WEAKPASS_URL = "https://weakpass.com/api/v1/search/"
@@ -89,6 +89,10 @@ def load_api_key():
     return key
 
 
+class BreachDirectoryError(Exception):
+    """Raised when the BreachDirectory request fails, so the caller can fall back."""
+
+
 def query_api(func, term, api_key):
     headers = {
         "x-rapidapi-key": api_key,
@@ -101,17 +105,13 @@ def query_api(func, term, api_key):
         response.raise_for_status()
         return response.json()
     except requests.exceptions.ConnectionError:
-        print("[ERROR] Unable to connect. Check your internet connection.")
-        sys.exit(1)
+        raise BreachDirectoryError("Unable to connect. Check your internet connection.")
     except requests.exceptions.Timeout:
-        print("[ERROR] Request timed out.")
-        sys.exit(1)
+        raise BreachDirectoryError("Request timed out.")
     except requests.exceptions.HTTPError as e:
-        print(f"[ERROR] HTTP error: {e}")
-        sys.exit(1)
+        raise BreachDirectoryError(f"HTTP error: {e}")
     except requests.exceptions.RequestException as e:
-        print(f"[ERROR] Request failed: {e}")
-        sys.exit(1)
+        raise BreachDirectoryError(f"Request failed: {e}")
 
 
 def get_source_string(sources):
@@ -152,6 +152,20 @@ def query_proxynova(term, start=0, limit=20):
     except requests.exceptions.RequestException as e:
         print(f"[ERROR] ProxyNova request failed: {e}")
         sys.exit(1)
+
+
+def proxynova_fallback(term, limit):
+    """Run a ProxyNova COMB lookup and return the formatted output string.
+
+    Prints the fallback/loading banner lines before returning.
+    """
+    print(f"[*] Falling back to ProxyNova COMB API for: {term}")
+    data = query_proxynova(term, limit=limit)
+    shown = len(data.get("lines", []) or []) if isinstance(data, dict) else 0
+    total = data.get("count", "-") if isinstance(data, dict) else "-"
+    print(f"[*] Loading results: {shown} of {total} for {term}")
+    print(SEP)
+    return format_proxynova_results(term, data)
 
 
 def format_proxynova_results(term, data):
@@ -317,15 +331,24 @@ def main():
     if api_key:
         # Primary source: BreachDirectory
         print(f"[*] Querying BreachDirectory API for: {args.term}")
-        data = query_api(args.func, args.term, api_key)
-
-        # Print loading line with entry count before full results
-        result = data.get("result") if isinstance(data, dict) else None
-        count = len(result) if isinstance(result, list) else "-"
-        print(f"[*] Loading results: {count} for {args.term}")
-        print(SEP)
-
-        output = format_results(args.func, args.term, data)
+        try:
+            data = query_api(args.func, args.term, api_key)
+        except BreachDirectoryError as e:
+            # BreachDirectory configured but not working (rate limit, quota,
+            # network, etc.) — fall back to ProxyNova for the auto lookup.
+            print(f"[ERROR] BreachDirectory request failed: {e}")
+            if args.func != "auto":
+                print(f"[ERROR] No fallback available for the '{args.func}' function.")
+                print("        ProxyNova COMB supports the default email/username lookup (auto) only.")
+                sys.exit(1)
+            output = proxynova_fallback(args.term, args.limit)
+        else:
+            # Print loading line with entry count before full results
+            result = data.get("result") if isinstance(data, dict) else None
+            count = len(result) if isinstance(result, list) else "-"
+            print(f"[*] Loading results: {count} for {args.term}")
+            print(SEP)
+            output = format_results(args.func, args.term, data)
     else:
         # No BreachDirectory key configured — fall back to ProxyNova COMB.
         print("[!] BreachDirectory API key not set up in breacher-api.config")
@@ -337,15 +360,7 @@ def main():
             print("        breachdirectory=<your_api_key>")
             sys.exit(1)
 
-        print(f"[*] Falling back to ProxyNova COMB API for: {args.term}")
-        data = query_proxynova(args.term, limit=args.limit)
-
-        shown = len(data.get("lines", []) or []) if isinstance(data, dict) else 0
-        total = data.get("count", "-") if isinstance(data, dict) else "-"
-        print(f"[*] Loading results: {shown} of {total} for {args.term}")
-        print(SEP)
-
-        output = format_proxynova_results(args.term, data)
+        output = proxynova_fallback(args.term, args.limit)
 
     print(output)
 

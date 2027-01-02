@@ -13,7 +13,7 @@ Author: Kristian Daae-Johansen (IamPhasm)
 
 **Breacher** is a command-line tool for looking up breached credentials using the [BreachDirectory API](https://rapidapi.com/rohan-patra/api/breachdirectory) on RapidAPI. It automatically attempts to crack SHA-1 hashes using [weakpass.com](https://weakpass.com) for each result.
 
-If no BreachDirectory API key is configured, Breacher automatically falls back to the **keyless [ProxyNova COMB API](https://www.proxynova.com/tools/comb/)** for email/username lookups, returning cleartext `email:password` pairs — so the tool is useful even without an API key.
+If the BreachDirectory API is unavailable — no key configured, **or** the request fails (rate limit / quota / network error) — Breacher automatically falls back to the **keyless [ProxyNova COMB API](https://www.proxynova.com/tools/comb/)** for email/username lookups, returning cleartext `email:password` pairs. So the tool stays useful without a key, and when your key is rate-limited.
 
 ---
 
@@ -132,11 +132,15 @@ Get your API key: [rapidapi.com/rohan-patra/api/breachdirectory](https://rapidap
 
 ## ProxyNova COMB fallback
 
-When `breacher-api.config` has no usable `breachdirectory` key, Breacher automatically
-queries the keyless [ProxyNova COMB API](https://www.proxynova.com/tools/comb/) instead.
+Breacher automatically queries the keyless
+[ProxyNova COMB API](https://www.proxynova.com/tools/comb/) instead of BreachDirectory when:
+
+- **No key is set up** in `breacher-api.config` (missing file, missing key, or placeholder), or
+- **The BreachDirectory request fails** — rate limit (HTTP 429), quota exceeded, HTTP error, timeout, or connection error.
+
 COMB ("Compilation of Many Breaches") returns cleartext `email:password` pairs.
 
-- Applies to the default email/username lookup (`auto`) only.
+- Applies to the default email/username lookup (`auto`) only. For other functions there is no fallback; they report the error and exit.
 - No API key required.
 - Use `-l / --limit` to control how many results are returned (default: 20).
 - ProxyNova provides no breach sources or hashes, so those fields are not shown.
