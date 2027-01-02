@@ -78,6 +78,7 @@ python breacher.py -u <email / password> [-f <function>] [-w <output file>]
 | Check Domain *(Ultra plan)* | `python breacher.py -u <yourdomain.com> -f domain` |
 | Write results to file | `python breacher.py -u <email> -w results.txt` |
 | Limit fallback results | `python breacher.py -u <email> -l <number>` |
+| Raw fuzzy fallback results | `python breacher.py -u <email> --fuzzy` |
 | Show help | `python breacher.py -h` |
 | Show version | `python breacher.py --version` |
 
@@ -144,6 +145,14 @@ COMB ("Compilation of Many Breaches") returns cleartext `email:password` pairs.
 - No API key required.
 - Use `-l / --limit` to control how many results are returned (default: 20).
 - ProxyNova provides no breach sources or hashes, so those fields are not shown.
+
+**Fuzzy matching:** COMB matches loosely — it returns any account sharing the local part
+(e.g. `johnsmith` matches `johnsmith@gmail.com` *and* `johnsmith@earthlink.net`), and when
+the exact account has no records it floods the results with unrelated accounts that only
+share the domain (e.g. every `@gmail.com`). By default Breacher filters the results down to
+**exact account matches**, so a lookup with no records reports "No breached credentials
+found" rather than dumping noise. Pass `--fuzzy` to see the raw, unfiltered COMB results.
+COMB serves only the first 100 results, so `--limit` is capped at 100.
 
 ```
 [!] BreachDirectory API key not set up in breacher-api.config

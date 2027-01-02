@@ -10,7 +10,7 @@ import os
 import sys
 import requests
 
-VERSION = "2.1"
+VERSION = "2.2"
 AUTHOR = "Kristian Daae-Johansen (IamPhasm)"
 GITHUB_URL = "https://github.com/iamphasm/breacher"
 WEAKPASS_URL = "https://weakpass.com/api/v1/search/"
@@ -45,14 +45,18 @@ Check Domains breaches:  python breacher.py -u <yourdomain.com> -f domain
 Other:
 Write results to file:   python breacher.py -u <email> -w <file>
 Limit fallback results:  python breacher.py -u <email> -l <number>
+Raw fuzzy fallback:      python breacher.py -u <email> --fuzzy
 Check version:           python breacher.py --version
 {SEP}
 
 [*] Fallback (no API key needed):
-If no BreachDirectory key is set in breacher-api.config, Breacher
-automatically falls back to the keyless ProxyNova COMB API for email/
+If the BreachDirectory API is unavailable (no key set, or the request
+fails), Breacher falls back to the keyless ProxyNova COMB API for email/
 username lookups, returning cleartext email:password pairs.
-The sources, password, domain and dehash functions require a
+
+COMB matches fuzzily, so Breacher filters the results down to exact
+account matches by default. Use --fuzzy to see the raw, unfiltered
+results. The sources, password, domain and dehash functions require a
 BreachDirectory key and are not available via the ProxyNova fallback.
 {SEP}
 """
@@ -134,7 +138,13 @@ def weakpass_lookup(sha1):
 
 
 def query_proxynova(term, start=0, limit=20):
-    """Query the keyless ProxyNova COMB API. Returns parsed JSON dict."""
+    """Query the keyless ProxyNova COMB API. Returns parsed JSON dict.
+
+    COMB only serves the first 100 results: it rejects limit > 100 and
+    start + limit > 100 with HTTP 400, so both are clamped here.
+    """
+    start = max(0, min(start, 99))
+    limit = max(1, min(limit, 100 - start))
     params = {"query": term, "start": start, "limit": limit}
     try:
         response = requests.get(PROXYNOVA_URL, params=params, timeout=15)
@@ -154,41 +164,42 @@ def query_proxynova(term, start=0, limit=20):
         sys.exit(1)
 
 
-def proxynova_fallback(term, limit):
-    """Run a ProxyNova COMB lookup and return the formatted output string.
+def proxynova_collect(term, limit):
+    """Fetch COMB results and keep only lines whose account matches `term` exactly.
 
-    Prints the fallback/loading banner lines before returning.
+    COMB does fuzzy substring matching: searching an email returns any account
+    sharing the local part, and when the exact account has no records it falls
+    back to flooding the whole domain (e.g. every '@gmail.com'). COMB only ever
+    serves the first 100 results, so we fetch that window once and filter it
+    down to exact account matches, returning up to `limit`.
+
+    Returns (matches, scanned).
     """
-    print(f"[*] Falling back to ProxyNova COMB API for: {term}")
-    data = query_proxynova(term, limit=limit)
-    shown = len(data.get("lines", []) or []) if isinstance(data, dict) else 0
-    total = data.get("count", "-") if isinstance(data, dict) else "-"
-    print(f"[*] Loading results: {shown} of {total} for {term}")
-    print(SEP)
-    return format_proxynova_results(term, data)
+    needle = term.strip().lower()
+    is_email = "@" in needle
+
+    data = query_proxynova(term, start=0, limit=100)
+    results = data.get("lines", []) or [] if isinstance(data, dict) else []
+
+    matches = []
+    for entry in results:
+        account = entry.split(":", 1)[0].strip().lower()
+        if is_email:
+            hit = account == needle
+        else:
+            hit = account.split("@", 1)[0] == needle
+        if hit:
+            matches.append(entry)
+            if len(matches) >= limit:
+                break
+
+    return matches, len(results)
 
 
-def format_proxynova_results(term, data):
-    """Format ProxyNova COMB results. Lines are plain 'email:password' strings."""
+def _render_entries(entries):
+    """Render 'email:password' strings as numbered result blocks."""
     lines = []
-
-    if not isinstance(data, dict):
-        lines.append(f"{'=' * 31}")
-        lines.append(json.dumps(data, indent=2))
-        return "\n".join(lines)
-
-    total = data.get("count", 0)
-    results = data.get("lines", []) or []
-
-    lines.append(f"Total matches        : {total}")
-    lines.append(f"Showing              : {len(results)}")
-    lines.append(f"{'=' * 31}")
-
-    if not results:
-        lines.append("No breached data found.")
-        return "\n".join(lines)
-
-    for i, entry in enumerate(results, 1):
+    for i, entry in enumerate(entries, 1):
         # Each entry is "email:password"; split on the first colon only.
         if ":" in entry:
             identity, password = entry.split(":", 1)
@@ -199,8 +210,45 @@ def format_proxynova_results(term, data):
         lines.append(f"Email      : {identity}")
         if password:
             lines.append(f"Password   : {password}")
+    return lines
 
-    return "\n".join(lines)
+
+def proxynova_fallback(term, limit, fuzzy=False):
+    """Run a ProxyNova COMB lookup and return the formatted output string.
+
+    Prints the fallback/loading banner lines before returning. By default the
+    fuzzy COMB results are filtered down to exact account matches; pass
+    fuzzy=True to show the raw (unfiltered) results instead.
+    """
+    print(f"[*] Falling back to ProxyNova COMB API for: {term}")
+
+    if fuzzy:
+        data = query_proxynova(term, limit=limit)
+        results = data.get("lines", []) or [] if isinstance(data, dict) else []
+        print(f"[*] Loading results: {len(results)} (fuzzy match) for {term}")
+        print(SEP)
+        out = [f"Showing (fuzzy)      : {len(results)}", f"{'=' * 31}"]
+        if not results:
+            out.append("No breached data found.")
+        else:
+            out.append("[!] Fuzzy mode: results may include unrelated accounts that")
+            out.append("    only share the local part or domain of your query.")
+            out.extend(_render_entries(results))
+        return "\n".join(out)
+
+    matches, scanned = proxynova_collect(term, limit)
+    print(f"[*] Loading results: {len(matches)} exact match(es) for {term} (scanned {scanned})")
+    print(SEP)
+    out = [f"Exact matches        : {len(matches)}", f"{'=' * 31}"]
+    if not matches:
+        out.append(f"No breached credentials found for {term}.")
+        out.append("")
+        out.append("ProxyNova COMB uses fuzzy matching and returned only unrelated")
+        out.append("accounts (sharing the domain), which were filtered out.")
+        out.append("Use --fuzzy to see the raw, unfiltered COMB results.")
+    else:
+        out.extend(_render_entries(matches))
+    return "\n".join(out)
 
 
 def format_results(func, term, data):
@@ -323,6 +371,7 @@ def main():
     parser.add_argument("-u", "--term", required=True)
     parser.add_argument("-w", "--write", default=None)
     parser.add_argument("-l", "--limit", type=int, default=20)
+    parser.add_argument("--fuzzy", action="store_true")
 
     args = parser.parse_args()
 
@@ -341,7 +390,7 @@ def main():
                 print(f"[ERROR] No fallback available for the '{args.func}' function.")
                 print("        ProxyNova COMB supports the default email/username lookup (auto) only.")
                 sys.exit(1)
-            output = proxynova_fallback(args.term, args.limit)
+            output = proxynova_fallback(args.term, args.limit, fuzzy=args.fuzzy)
         else:
             # Print loading line with entry count before full results
             result = data.get("result") if isinstance(data, dict) else None
@@ -360,7 +409,7 @@ def main():
             print("        breachdirectory=<your_api_key>")
             sys.exit(1)
 
-        output = proxynova_fallback(args.term, args.limit)
+        output = proxynova_fallback(args.term, args.limit, fuzzy=args.fuzzy)
 
     print(output)
 

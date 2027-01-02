@@ -1,5 +1,11 @@
 # Breacher - Changelog
 
+## v2.2 (2027-01-02)
+- Fix: ProxyNova fallback flooded results with unrelated accounts. COMB does fuzzy substring matching and falls back to whole-domain matches (e.g. every @gmail.com) when the exact account has no records
+- Results are now filtered to exact account matches by default; a lookup with no records reports "No breached credentials found" instead of dumping noise
+- Added --fuzzy flag to show the raw, unfiltered COMB results
+- Fix: clamp ProxyNova start/limit to COMB's first-100-results cap (limit <= 100 and start + limit <= 100), which previously caused an HTTP 400 that aborted the lookup
+
 ## v2.1 (2027-01-02)
 - Fallback now also triggers when BreachDirectory is configured but the request fails (rate limit/429, quota, HTTP error, timeout, connection error), not only when the key is missing
 - query_api() now raises BreachDirectoryError instead of exiting, so main() can fall back to ProxyNova
