@@ -10,10 +10,11 @@ import os
 import sys
 import requests
 
-VERSION = "1.6.1"
+VERSION = "2.0"
 AUTHOR = "Kristian Daae-Johansen (IamPhasm)"
 GITHUB_URL = "https://github.com/iamphasm/breacher"
 WEAKPASS_URL = "https://weakpass.com/api/v1/search/"
+PROXYNOVA_URL = "https://api.proxynova.com/comb"
 SEP = "-" * 65
 
 BANNER = f"""
@@ -24,7 +25,7 @@ BANNER = f"""
 ██████╔╝██║  ██║███████╗██║  ██║╚██████╗██║  ██║███████╗██║  ██║
 ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
 {SEP}
-Breach data lookup tool using BreachDirectory API
+Breach data lookup tool — BreachDirectory API with ProxyNova COMB fallback
 Version: {VERSION}  Author: {AUTHOR}
 Webpage: {GITHUB_URL}
 {SEP}"""
@@ -43,7 +44,16 @@ Check Domains breaches:  python breacher.py -u <yourdomain.com> -f domain
 
 Other:
 Write results to file:   python breacher.py -u <email> -w <file>
+Limit fallback results:  python breacher.py -u <email> -l <number>
 Check version:           python breacher.py --version
+{SEP}
+
+[*] Fallback (no API key needed):
+If no BreachDirectory key is set in breacher-api.config, Breacher
+automatically falls back to the keyless ProxyNova COMB API for email/
+username lookups, returning cleartext email:password pairs.
+The sources, password, domain and dehash functions require a
+BreachDirectory key and are not available via the ProxyNova fallback.
 {SEP}
 """
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "breacher-api.config")
@@ -54,11 +64,13 @@ FUNCTIONS = ["auto", "sources", "password", "domain", "dehash"]
 
 
 def load_api_key():
+    """Return the BreachDirectory API key, or None if it is missing / not set up.
+
+    Returning None (instead of exiting) lets the caller fall back to the
+    keyless ProxyNova COMB API for email/username lookups.
+    """
     if not os.path.exists(CONFIG_FILE):
-        print(f"[ERROR] Config file not found: {CONFIG_FILE}")
-        print("        Create breacher-api.config with your API key:")
-        print("        breachdirectory=<your_api_key>")
-        sys.exit(1)
+        return None
 
     config = configparser.ConfigParser()
     # Add a dummy section header since configparser requires sections
@@ -69,12 +81,10 @@ def load_api_key():
     try:
         key = config["default"]["breachdirectory"].strip()
     except KeyError:
-        print("[ERROR] 'breachdirectory' key not found in breacher-api.config")
-        sys.exit(1)
+        return None
 
     if not key or key == "<input api key here>":
-        print("[ERROR] API key not set in breacher-api.config")
-        sys.exit(1)
+        return None
 
     return key
 
@@ -121,6 +131,62 @@ def weakpass_lookup(sha1):
         return None
     except Exception:
         return None
+
+
+def query_proxynova(term, start=0, limit=20):
+    """Query the keyless ProxyNova COMB API. Returns parsed JSON dict."""
+    params = {"query": term, "start": start, "limit": limit}
+    try:
+        response = requests.get(PROXYNOVA_URL, params=params, timeout=15)
+        response.raise_for_status()
+        return response.json()
+    except requests.exceptions.ConnectionError:
+        print("[ERROR] Unable to connect to ProxyNova. Check your internet connection.")
+        sys.exit(1)
+    except requests.exceptions.Timeout:
+        print("[ERROR] ProxyNova request timed out.")
+        sys.exit(1)
+    except requests.exceptions.HTTPError as e:
+        print(f"[ERROR] ProxyNova HTTP error: {e}")
+        sys.exit(1)
+    except requests.exceptions.RequestException as e:
+        print(f"[ERROR] ProxyNova request failed: {e}")
+        sys.exit(1)
+
+
+def format_proxynova_results(term, data):
+    """Format ProxyNova COMB results. Lines are plain 'email:password' strings."""
+    lines = []
+
+    if not isinstance(data, dict):
+        lines.append(f"{'=' * 31}")
+        lines.append(json.dumps(data, indent=2))
+        return "\n".join(lines)
+
+    total = data.get("count", 0)
+    results = data.get("lines", []) or []
+
+    lines.append(f"Total matches        : {total}")
+    lines.append(f"Showing              : {len(results)}")
+    lines.append(f"{'=' * 31}")
+
+    if not results:
+        lines.append("No breached data found.")
+        return "\n".join(lines)
+
+    for i, entry in enumerate(results, 1):
+        # Each entry is "email:password"; split on the first colon only.
+        if ":" in entry:
+            identity, password = entry.split(":", 1)
+        else:
+            identity, password = entry, ""
+        lines.append(f"\n#{i} - Source: ProxyNova (COMB)")
+        lines.append(f"-------------------------------------")
+        lines.append(f"Email      : {identity}")
+        if password:
+            lines.append(f"Password   : {password}")
+
+    return "\n".join(lines)
 
 
 def format_results(func, term, data):
@@ -242,21 +308,45 @@ def main():
     parser.add_argument("-f", "--func", default="auto", choices=FUNCTIONS)
     parser.add_argument("-u", "--term", required=True)
     parser.add_argument("-w", "--write", default=None)
+    parser.add_argument("-l", "--limit", type=int, default=20)
 
     args = parser.parse_args()
 
     api_key = load_api_key()
 
-    print(f"[*] Querying BreachDirectory API for: {args.term}")
-    data = query_api(args.func, args.term, api_key)
+    if api_key:
+        # Primary source: BreachDirectory
+        print(f"[*] Querying BreachDirectory API for: {args.term}")
+        data = query_api(args.func, args.term, api_key)
 
-    # Print loading line with entry count before full results
-    result = data.get("result") if isinstance(data, dict) else None
-    count = len(result) if isinstance(result, list) else "-"
-    print(f"[*] Loading results: {count} for {args.term}")
-    print(SEP)
+        # Print loading line with entry count before full results
+        result = data.get("result") if isinstance(data, dict) else None
+        count = len(result) if isinstance(result, list) else "-"
+        print(f"[*] Loading results: {count} for {args.term}")
+        print(SEP)
 
-    output = format_results(args.func, args.term, data)
+        output = format_results(args.func, args.term, data)
+    else:
+        # No BreachDirectory key configured — fall back to ProxyNova COMB.
+        print("[!] BreachDirectory API key not set up in breacher-api.config")
+
+        if args.func != "auto":
+            print(f"[ERROR] The '{args.func}' function requires a BreachDirectory API key.")
+            print("        The ProxyNova fallback only supports the default email/username")
+            print("        lookup (auto). Add your key to breacher-api.config:")
+            print("        breachdirectory=<your_api_key>")
+            sys.exit(1)
+
+        print(f"[*] Falling back to ProxyNova COMB API for: {args.term}")
+        data = query_proxynova(args.term, limit=args.limit)
+
+        shown = len(data.get("lines", []) or []) if isinstance(data, dict) else 0
+        total = data.get("count", "-") if isinstance(data, dict) else "-"
+        print(f"[*] Loading results: {shown} of {total} for {args.term}")
+        print(SEP)
+
+        output = format_proxynova_results(args.term, data)
+
     print(output)
 
     if args.write:

@@ -1,6 +1,14 @@
 # Breacher - Changelog
 
-## v1.6.1 (2026-02-23)
+## v2.0 (2027-01-02)
+- Added ProxyNova COMB API (api.proxynova.com/comb) as an automatic fallback
+- Fallback triggers only when no BreachDirectory key is set up in breacher-api.config (missing file, missing key, or placeholder value)
+- Fallback is keyless and applies to the default email/username lookup (auto) only
+- sources/password/domain/dehash now print a clear "requires a BreachDirectory key" message when no key is configured (instead of exiting on a missing config)
+- ProxyNova results show cleartext email:password pairs (no weakpass hash-cracking needed)
+- Added -l/--limit flag to control the number of ProxyNova fallback results (default: 20)
+- load_api_key() now returns None instead of exiting when the key is absent, enabling the fallback
+- Updated banner subtitle, -h help and README to document the fallback
 - Fix: weakpass.com timeout increased from 10s to 30s — was silently failing and falling back to masked password
 - Added live status output per entry: "[*] Checking weakpass.com for hash #N... Found: <password>"
 - Cleartext passwords now display correctly when weakpass finds a match

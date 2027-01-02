@@ -6,12 +6,14 @@
 ██████╔╝██║  ██║███████╗██║  ██║╚██████╗██║  ██║███████╗██║  ██║
 ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
 -----------------------------------------------------------------
-Breach data lookup tool using BreachDirectory API
+Breach data lookup tool — BreachDirectory API with ProxyNova COMB fallback
 Author: Kristian Daae-Johansen (IamPhasm)
 -----------------------------------------------------------------
 ```
 
 **Breacher** is a command-line tool for looking up breached credentials using the [BreachDirectory API](https://rapidapi.com/rohan-patra/api/breachdirectory) on RapidAPI. It automatically attempts to crack SHA-1 hashes using [weakpass.com](https://weakpass.com) for each result.
+
+If no BreachDirectory API key is configured, Breacher automatically falls back to the **keyless [ProxyNova COMB API](https://www.proxynova.com/tools/comb/)** for email/username lookups, returning cleartext `email:password` pairs — so the tool is useful even without an API key.
 
 ---
 
@@ -23,6 +25,7 @@ Author: Kristian Daae-Johansen (IamPhasm)
 - **Domain lookup** — find all breached credentials for a domain *(requires Ultra plan)*
 - **Hash dehash** — attempt to decrypt a given hash via BreachDirectory
 - **Auto hash cracking** — for every SHA-1 hash in results, automatically queries [weakpass.com](https://weakpass.com/api) to retrieve the plaintext password
+- **ProxyNova fallback** — when no BreachDirectory key is set up, automatically uses the keyless ProxyNova COMB API for email/username lookups *(auto lookup only)*
 - **File output** — save results to a file with `-w`
 
 ---
@@ -54,6 +57,11 @@ Edit `breacher-api.config`:
 breachdirectory=YOUR_API_KEY_HERE
 ```
 
+> **No key?** You can skip this step entirely. If the key is missing or left as the
+> placeholder, Breacher falls back to the keyless ProxyNova COMB API for email/username
+> lookups. The `sources`, `password`, `domain` and `dehash` functions still require a
+> BreachDirectory key.
+
 ---
 
 ## Usage
@@ -69,6 +77,7 @@ python breacher.py -u <email / password> [-f <function>] [-w <output file>]
 | Check breaches/sources | `python breacher.py -u <email or password> -f sources` |
 | Check Domain *(Ultra plan)* | `python breacher.py -u <yourdomain.com> -f domain` |
 | Write results to file | `python breacher.py -u <email> -w results.txt` |
+| Limit fallback results | `python breacher.py -u <email> -l <number>` |
 | Show help | `python breacher.py -h` |
 | Show version | `python breacher.py --version` |
 
@@ -118,3 +127,31 @@ SHA-1 HASH : f3bbbd66a63d4bf1747940578ec3d0103530e21d
 | Domain lookup | ❌ | ✅ |
 
 Get your API key: [rapidapi.com/rohan-patra/api/breachdirectory](https://rapidapi.com/rohan-patra/api/breachdirectory)
+
+---
+
+## ProxyNova COMB fallback
+
+When `breacher-api.config` has no usable `breachdirectory` key, Breacher automatically
+queries the keyless [ProxyNova COMB API](https://www.proxynova.com/tools/comb/) instead.
+COMB ("Compilation of Many Breaches") returns cleartext `email:password` pairs.
+
+- Applies to the default email/username lookup (`auto`) only.
+- No API key required.
+- Use `-l / --limit` to control how many results are returned (default: 20).
+- ProxyNova provides no breach sources or hashes, so those fields are not shown.
+
+```
+[!] BreachDirectory API key not set up in breacher-api.config
+[*] Falling back to ProxyNova COMB API for: example@email.com
+[*] Loading results: 3 of 120 for example@email.com
+-----------------------------------------------------------------
+Total matches        : 120
+Showing              : 3
+===============================
+
+#1 - Source: ProxyNova (COMB)
+-------------------------------------
+Email      : example@email.com
+Password   : hunter2
+```
